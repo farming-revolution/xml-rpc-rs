@@ -25,15 +25,23 @@ quick_error! {
         }
         IoError(err : std::io::Error) {
             from()
+            description("io error")
+            display("io error: {:?}", err)
         }
         XmlError(err : serde_xml_rs::Error) {
             from()
+            description("xml error")
+            display("xml error: {:?}", err)
         }
         ParseFloatError(err : std::num::ParseFloatError) {
             from()
+            description("ParseFloatError")
+            display("ParseFloatError: {:?}", err)
         }
         Base64DecodeError(err : DecodeError) {
             from()
+            description("Base64DecodeError")
+            display("Base64DecodeError: {:?}", err)
         }
     }
 }

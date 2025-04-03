@@ -16,9 +16,13 @@ quick_error! {
         }
         HyperError(err: hyper::Error) {
             from()
+            description("hyper error")
+            display("hyper error: {:?}", err)
         }
         IoError(err : std::io::Error) {
             from()
+            description("io error")
+            display("hyper error: {:?}", err)
         }
     }
 }
