@@ -6,6 +6,7 @@ use serde::de::{
 use serde::{self, Deserializer};
 use std;
 use std::collections::HashMap;
+use std::convert::TryFrom;
 use std::vec;
 
 impl<'de> serde::Deserializer<'de> for Value {
@@ -141,6 +142,7 @@ impl<'de> serde::Deserializer<'de> for Value {
     {
         match self {
             Value::Double(v) => visitor.visit_f32(v as f32),
+            Value::Int(v) => visitor.visit_f32(v as f32),
             Value::String(v) => {
                 let x: Result<f32> = v
                     .parse()
@@ -157,14 +159,12 @@ impl<'de> serde::Deserializer<'de> for Value {
     {
         match self {
             Value::Double(v) => visitor.visit_f64(v),
+            Value::Int(v) => visitor.visit_f64(v as f64),
             Value::String(v) => {
                 let x: Result<f64> = v
                     .parse()
                     .map_err(|_| serde::de::Error::invalid_value(Unexpected::Str(&v), &visitor));
                 visitor.visit_f64(x?)
-            },
-            Value::Int(v) => {
-                visitor.visit_f64(v as f64)
             }
             _ => Err(serde::de::Error::invalid_value(self.unexpected(), &visitor)),
         }
@@ -560,39 +560,19 @@ impl<'de> VariantAccess<'de> for Value {
     }
 }
 
-trait FromI32 {
-    fn from_i32(v: i32) -> Self;
-}
-
-macro_rules! impl_from_i32 {
-    ($($ty:ty)*) => {
-        $(
-            impl FromI32 for $ty {
-                #[inline]
-                fn from_i32(v: i32) -> $ty {
-                    v as $ty
-                }
-            }
-        )*
-    }
-}
-
-impl_from_i32!(u8 u16 u32 u64 i8 i16 i32);
-
-impl FromI32 for i64 {
-    #[inline]
-    fn from_i32(v: i32) -> i64 {
-        v.into()
-    }
-}
-
 fn handle_integer<'de, T, V>(value: Value, visitor: &V) -> Result<T>
 where
-    T: FromI32 + std::str::FromStr,
+    T: TryFrom<i32> + std::str::FromStr,
     V: Visitor<'de>,
 {
+
     match value {
-        Value::Int(v) => Ok(T::from_i32(v)),
+        Value::Int(v) => match T::try_from(v) {
+            Ok(i) => Ok(i),
+            Err(_) => {
+                Err(serde::de::Error::custom(format!("Integer {} out of range for type {}", v, std::any::type_name::<T>())))
+            }
+        },
         Value::String(v) => v
             .parse()
             .map_err(|_| serde::de::Error::invalid_value(Unexpected::Str(&v), visitor)),
