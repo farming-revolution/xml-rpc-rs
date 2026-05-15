@@ -248,11 +248,9 @@ impl<'de> serde::Deserializer<'de> for Value {
                     Some(x) => visitor.visit_some(x),
                     None => visitor.visit_none(),
                 }
-            },
-            
-            v => {
-                visitor.visit_some(v)
             }
+
+            v => visitor.visit_some(v),
         }
     }
 
@@ -360,6 +358,10 @@ impl<'de> serde::Deserializer<'de> for Value {
                     &"map with a single key",
                 ))
             }
+            Value::String(s) => visitor.visit_enum(EnumDeserializer {
+                variant: s,
+                value: Value::Struct(HashMap::new()),
+            }),
             other => Err(serde::de::Error::invalid_value(
                 other.unexpected(),
                 &"map with a single key",
@@ -565,13 +567,14 @@ where
     T: TryFrom<i32> + std::str::FromStr,
     V: Visitor<'de>,
 {
-
     match value {
         Value::Int(v) => match T::try_from(v) {
             Ok(i) => Ok(i),
-            Err(_) => {
-                Err(serde::de::Error::custom(format!("Integer {} out of range for type {}", v, std::any::type_name::<T>())))
-            }
+            Err(_) => Err(serde::de::Error::custom(format!(
+                "Integer {} out of range for type {}",
+                v,
+                std::any::type_name::<T>()
+            ))),
         },
         Value::String(v) => v
             .parse()
